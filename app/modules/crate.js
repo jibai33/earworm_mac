@@ -153,4 +153,7 @@ function evaluate({ events = [] } = {}) {
   };
 }
 
-module.exports = { VERSION, RECORDS, BY_ID, mark, evaluate, read };
+/** 磁带导入后重读磁盘：db 在模块加载时只读一次 */
+function reload() { db = read(); return db; }
+
+module.exports = { VERSION, RECORDS, BY_ID, mark, evaluate, read, reload };

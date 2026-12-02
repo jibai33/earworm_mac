@@ -79,7 +79,7 @@
       "extendInfo": {
         "LSMinimumSystemVersion": "11.0",
         "NSHumanReadableCopyright": "Copyright © 2026 jibai33 · GPL-3.0",
-        "NSAppleEventsUsageDescription": "闻曲需要控制浏览器完成汽水音乐扫码登录。"
+        "NSAppleEventsUsageDescription": "闻曲需要控制浏览器完成汽水音乐扫码登录，并把你生成的像素壁纸设为 Mac 桌面。"
       }
     },
     "dmg": {

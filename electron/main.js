@@ -15,6 +15,7 @@ const path = require('path');
 const fs = require('fs');
 const net = require('net');
 const http = require('http');
+const { execFile } = require('child_process');
 
 const APP_DIR = path.join(__dirname, '..', 'app');
 const IS_DEV = !!process.env.EARWORM_DEV;
@@ -389,15 +390,17 @@ function trayIcon() {
  * 菜单栏频谱：把渲染层送来的 8 段音量画成模板图。
  * 按量化后的形状做去重，静止时不做任何 setImage，避免菜单栏每帧重绘。
  */
-function applyTrayBands(bands) {
+function applyTrayBands(bands, mood = {}) {
   if (!tray) return;
-  const key = bands
+  const night = !!mood.night;
+  const blink = !!mood.blink;
+  const key = (bands
     ? bands.map((v) => Math.round(Math.max(0, Math.min(1, Number(v) || 0)) * 8)).join('')
-    : 'pause';
+    : 'pause') + (night ? 'N' : '') + (blink ? 'B' : '');
   if (key === trayBandsKey) return;
   trayBandsKey = key;
   try {
-    const { buffer, width, height } = renderTrayBitmap(bands);
+    const { buffer, width, height } = renderTrayBitmap(bands, { night, blink });
     const img = nativeImage.createFromBitmap(buffer, { width, height, scaleFactor: 2 });
     img.setTemplateImage(true);
     tray.setImage(img);
@@ -471,14 +474,39 @@ function registerIpc() {
   });
 
   // 菜单栏频谱：渲染层每 ~70ms 上报一次 8 段音量，null 表示未播放
-  ipcMain.on('ew:spectrum', (_e, bands) => {
+  ipcMain.on('ew:spectrum', (_e, bands, mood) => {
     const list = Array.isArray(bands) && bands.length ? bands.slice(0, 8) : null;
-    applyTrayBands(list);
+    applyTrayBands(list, mood || {});
     if (miniAlive()) miniWindow.webContents.send('mini:spectrum', list);
   });
 
 
   ipcMain.on('ew:mini-seek', (_e, ratio) => sendCommand('seek-ratio', ratio));
+  /* 像素壁纸：canvas 的 PNG dataURL → 落盘到数据目录 → 交给 macOS 设为桌面。
+     先落盘再设置：用户即使拒绝 Apple Events 权限，PNG 也已经在本地留住了。 */
+  ipcMain.handle('ew:set-wallpaper', (_e, dataUrl) => {
+    const match = /^data:image\/png;base64,([A-Za-z0-9+/=\s]+)$/.exec(String(dataUrl || ''));
+    if (!match) return { ok: false, error: '壁纸不是 PNG 图片' };
+    const file = path.join(DATA_DIR, `wallpaper-${new Date().toISOString().slice(0, 10)}.png`);
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      const buf = Buffer.from(match[1].replace(/\s/g, ''), 'base64');
+      if (buf.length > 24 * 1024 * 1024) return { ok: false, error: '壁纸过大' };
+      fs.writeFileSync(file, buf);
+    } catch (err) {
+      return { ok: false, error: '保存壁纸失败：' + err.message };
+    }
+    // AppleScript 用 quoted form 拼路径，避免空格 / 引号把脚本打断
+    const q = file.replace(/'/g, "'\\''");
+    const script = `tell application "System Events" to set picture of every desktop to POSIX file '${q}'`;
+    return new Promise((resolve) => {
+      execFile('osascript', ['-e', script], { timeout: 12000 }, (err) => {
+        if (err) return resolve({ ok: false, error: '系统拒绝设置桌面（可手动把 PNG 设为壁纸）', path: file });
+        resolve({ ok: true, path: file });
+      });
+    });
+  });
+
   ipcMain.handle('ew:mini-state', () => playState);
   ipcMain.handle('ew:app-info', () => ({
     version: app.getVersion(),

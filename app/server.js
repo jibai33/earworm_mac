@@ -44,6 +44,7 @@ const electronRuntime = require('./modules/electron-runtime');
 const QISHUI_QR_AVAILABLE = electronRuntime.isChromiumShim ? !!electronRuntime.findChrome() : true;
 const tasteProfile = require('./modules/taste-profile.js');
 const { createComments } = require('./modules/comments.js');
+const tape = require('./modules/tape.js');
 const recommender = require('./modules/recommend.js');
 const night = require('./modules/night.js');
 const crate = require('./modules/crate.js');
@@ -277,11 +278,14 @@ function proxyAudio(res, au, range) {
 }
 
 /* ---------- 请求体 ---------- */
-function readBody(req) {
+function readBody(req, maxChars = 1e6) {
   return new Promise((resolve) => {
     let data = '';
-    req.on('data', c => { data += c; if (data.length > 1e6) req.destroy(); });
-    req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}); } catch { resolve({}); } });
+    req.on('data', c => { data += c; if (data.length > maxChars) { resolve({ __tooLarge: true }); req.destroy(); } });
+    req.on('end', () => {
+      if (data.length > maxChars) return resolve({ __tooLarge: true });
+      try { resolve(data ? JSON.parse(data) : {}); } catch { resolve({}); }
+    });
   });
 }
 
@@ -896,6 +900,7 @@ const server = http.createServer(async (req, res) => {
       if (action === 'events') {
         return sendJSON(res, tasteProfile.getEvents(key, q.get('since'), q.get('limit')));
       }
+      if (action === 'bookmarks') return sendJSON(res, tasteProfile.getBookmarks(key));
       if (action === 'profile') return sendJSON(res, { ok: true, profile: tasteProfile.getProfile(key) });
       if (action === 'recommend') {
         const variant = Math.max(0, Math.min(20, Number(q.get('variant') || 0) || 0));
@@ -974,6 +979,15 @@ const server = http.createServer(async (req, res) => {
         return sendJSON(res, tasteProfile.bindSyncKey(key, target));
       }
       return sendJSON(res, { ok: false, error: '未知的画像接口：' + action }, 404);
+    }
+
+    // ==================== 磁带档案：本机听感数据整包导出 / 导入 ====================
+    // 只含画像 / 事件 / 书签 / 唱片店 / 两个彩蛋状态，绝不带 cookie 与 token。
+    if (pn === '/api/tape/export') return sendJSON(res, tape.exportTape());
+    if (pn === '/api/tape/import' && req.method === 'POST') {
+      const body = await readBody(req, tape.MAX_BYTES);
+      if (body.__tooLarge) return sendJSON(res, { ok: false, error: '磁带过大，超过 24 MB 上限' }, 413);
+      return sendJSON(res, tape.importTape(body));
     }
 
     // ==================== 统一音源（Web / macOS / iOS 共用契约） ====================

@@ -245,6 +245,11 @@
       // 别的浮层开着时，Esc 归它们
       const cmd = $('v2-cmd-mask');
       if (cmd && !cmd.hidden) return;
+      // 书签 / 壁纸 / 磁带浮层开着时，Esc 先归它们
+      for (const id of ['bm-mask', 'wp-mask', 'tp-mask']) {
+        const m = $(id);
+        if (m && !m.hidden) return;
+      }
       if (eggBusy()) return;
       e.stopPropagation();
       hide();

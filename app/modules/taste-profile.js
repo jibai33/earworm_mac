@@ -14,7 +14,9 @@ const STORE = path.join(DATA_DIR, 'taste-profiles.json');
 const WINDOW_MS = 365 * 24 * 60 * 60 * 1000;
 const MAX_EVENTS = 12000;
 const MAX_BATCH = 200;
-const VALID_TYPES = new Set(['play', 'complete', 'skip', 'search', 'view', 'like', 'unlike']);
+// bookmark：时间戳书签，记的是「这首歌的这一秒」。复用事件流，
+// 于是同步码跨端、磁带档案、一年窗口都自动带上，不需要第二套存储。
+const VALID_TYPES = new Set(['play', 'complete', 'skip', 'search', 'view', 'like', 'unlike', 'bookmark']);
 const KEY_RE = /^[A-Z0-9]{12,32}$/;
 
 let db = { version: 1, profiles: {} };
@@ -125,6 +127,8 @@ function cleanEvent(raw, deviceId, platform, now) {
       keyword: str(raw.meta && raw.meta.keyword, 120),
       context: str(raw.meta && raw.meta.context, 120),
       duration: Math.max(0, Math.min(86400, Number(raw.meta && raw.meta.duration) || 0)),
+      // 书签落点（秒）。只在 bookmark 事件里有意义，取 0 表示从头播。
+      position: Math.max(0, Math.min(86400, Math.floor(Number(raw.meta && raw.meta.position) || 0))),
     },
   };
 }
@@ -172,6 +176,32 @@ function getEvents(key, since, limit) {
     syncKey: prettyKey(p.key),
   };
 }
+
+/** 时间戳书签：同一首保留最近一条，按落点倒序（最近记的在前） */
+function getBookmarks(key) {
+  const p = ensureProfile(key);
+  const latest = new Map();
+  for (const e of p.events) {
+    if (!e || e.type !== 'bookmark' || !e.song) continue;
+    const k = `${e.song.provider || ''}:${e.song.id || e.song.name || ''}`;
+    const prev = latest.get(k);
+    if (!prev || (Number(e.clientTs) || e.ts) > (Number(prev.clientTs) || prev.ts)) latest.set(k, e);
+  }
+  const items = Array.from(latest.values()).map((e) => ({
+    id: e.id,
+    song: {
+      id: e.song.id || '', name: e.song.name || '', artist: e.song.artist || '',
+      provider: e.song.provider || '', cover: e.song.cover || '',
+    },
+    position: Math.max(0, Number(e.meta && e.meta.position) || 0),
+    at: Number(e.clientTs) || e.ts,
+  }));
+  items.sort((a, b) => b.at - a.at);
+  return { ok: true, bookmarks: items, total: items.length };
+}
+
+/** 磁带导入后重读磁盘：模块在启动时缓存了 db，导入整包必须让它失效 */
+function reload() { load(); return stats(); }
 
 /* ---------- 设置 / 反馈 / 隐私 ---------- */
 function setSettings(key, patch) {
@@ -253,8 +283,8 @@ module.exports = {
   WINDOW_MS, MAX_EVENTS, VALID_TYPES,
   normalizeKey, isValidKey, prettyKey, createSyncKey,
   ensureProfile, getProfile, publicProfile,
-  ingest, getEvents, setSettings, addFeedback, isSuppressed,
-  clearProfile, exportProfile, bindSyncKey,
+  ingest, getEvents, getBookmarks, setSettings, addFeedback, isSuppressed,
+  clearProfile, exportProfile, bindSyncKey, reload,
   rawProfile: (key) => ensureProfile(key),
   stats: () => ({ profiles: Object.keys(db.profiles).length, events: Object.values(db.profiles).reduce((n, p) => n + p.events.length, 0) }),
 };

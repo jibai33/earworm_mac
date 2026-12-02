@@ -92,6 +92,20 @@ window.EW = {
   queueGen: () => queueGen,
   // ⌘K 里需要一个入口，但不希望别的模块直接碰抽屉 DOM
   comments: () => openComments(),
+  // 时间戳书签：把当前曲目跳到指定秒。走 pendingSeek，
+  // 换源重建 audio 时也能在 loadedmetadata 后落到同一秒。
+  seekTo: (sec) => {
+    const t = Math.max(0, Math.min(86400, Number(sec) || 0));
+    if (audio && audio.readyState > 0 && audio.duration > 0) {
+      audio.currentTime = Math.min(t, Math.max(0, audio.duration - 0.25));
+    } else {
+      state.pendingSeek = t;
+    }
+  },
+  playAt: (songs, index, sec) => {
+    state.pendingSeek = Math.max(0, Number(sec) || 0);
+    window.EW.play(songs, index);
+  },
 };
 
 /* 事件流里只存了歌曲的基本信息（QQ 的 mid 之类播放字段不落库）。
@@ -2319,7 +2333,14 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.target.blur(); closeSearchDrop(); }
     return;
   }
-  if (e.key === 'Escape') { closeSearchDrop(); closeQueue(); closeStage(); return; }
+  if (e.key === 'Escape') {
+    closeSearchDrop(); closeQueue(); closeStage();
+    // 新浮层各自管自己的收起，这里不重复处理，避免和命令面板抢
+    if (window.Bookmark) Bookmark.close();
+    if (window.Wallpaper) Wallpaper.close();
+    if (window.Tape) Tape.close();
+    return;
+  }
   if (e.code === 'Space') { e.preventDefault(); toggle(); }
   else if (e.code === 'ArrowRight' && e.shiftKey) playIndex(state.index + 1);
   else if (e.code === 'ArrowLeft' && e.shiftKey) playIndex(state.index - 1);

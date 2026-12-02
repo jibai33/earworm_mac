@@ -7,9 +7,16 @@
 //  不改动 app/web 里的任何业务逻辑，全部通过 DOM 事件驱动
 // ====================================================================
 
-const { ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer } = require('electron');
 const fs = require('fs');
 const path = require('path');
+
+/* ---------- 0. 桌面能力桥：像素壁纸要把 canvas 的 PNG 交给主进程设成桌面 ----------
+   只暴露这一个白名单方法，不把 ipcRenderer 整个丢给渲染层。
+   渲染层没有 Node 权限，写盘与调用系统 API 都在主进程做。 */
+contextBridge.exposeInMainWorld('ewDesktop', {
+  setWallpaper: (pngDataUrl) => ipcRenderer.invoke('ew:set-wallpaper', pngDataUrl),
+});
 
 /* ---------- 1. 桌面版外观 ---------- */
 function injectChrome() {
@@ -216,16 +223,28 @@ window.addEventListener('DOMContentLoaded', () => {
   // 菜单栏频谱：app.js 每帧写 window.__ewSpectrum（8 段），这里降频到 ~14fps 再上报，
   // 并按量化后的形状去重，静止画面不产生 IPC。
   let lastBands = '';
+  let lastMood = '';
+  const moodOf = () => {
+    const night = !!(document.body && document.body.classList.contains('midnight'));
+    // 深夜每 4 秒眨一次眼，200ms；模板图去重，不会每帧重绘
+    const blink = night && (Date.now() % 4000) < 200;
+    return { night, blink };
+  };
   setInterval(() => {
     const raw = window.__ewSpectrum;
+    const mood = moodOf();
+    const moodKey = (mood.night ? 'N' : '') + (mood.blink ? 'B' : '');
     if (!Array.isArray(raw)) {
-      if (lastBands !== 'pause') { lastBands = 'pause'; ipcRenderer.send('ew:spectrum', null); }
+      if (lastBands !== 'pause' || lastMood !== moodKey) {
+        lastBands = 'pause'; lastMood = moodKey;
+        ipcRenderer.send('ew:spectrum', null, mood);
+      }
       return;
     }
     const key = raw.map((v) => Math.round(Math.max(0, Math.min(1, Number(v) || 0)) * 16)).join(',');
-    if (key === lastBands) return;
-    lastBands = key;
-    ipcRenderer.send('ew:spectrum', raw);
+    if (key === lastBands && moodKey === lastMood) return;
+    lastBands = key; lastMood = moodKey;
+    ipcRenderer.send('ew:spectrum', raw, mood);
   }, 70);
 
   // 进度不需要每次都过 MutationObserver，稳定 1s 一次

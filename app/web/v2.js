@@ -336,6 +336,10 @@
       { t: '看这首歌的评论', g: '💬', run: () => EW().comments && EW().comments() },
       // 氛围背景（脚本未加载时自动缺席，不影响原有 13 条命令）
       ...(window.Ambient && Ambient.commands ? Ambient.commands() : []),
+      // 书签 / 壁纸 / 磁带：脚本缺席时自动不出现
+      ...(window.Bookmark && Bookmark.commands ? Bookmark.commands() : []),
+      ...(window.Wallpaper && Wallpaper.commands ? Wallpaper.commands() : []),
+      ...(window.Tape && Tape.commands ? Tape.commands() : []),
     ];
   }
 

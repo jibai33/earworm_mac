@@ -1,0 +1,78 @@
+/* ====================================================================
+   闻曲 · 三个新浮层的像素皮肤
+   时间戳书签 / 像素壁纸 / 磁带档案。复用 queue-mask 遮罩，
+   零圆角、2px 实线边、3px 硬投影，字号只用 12 / 24 / 36。
+   ==================================================================== */
+
+.ex-panel[hidden] { display: none !important; }
+.ex-panel {
+  position: fixed; inset: 0; z-index: 93;
+  display: flex; align-items: center; justify-content: center;
+}
+.ex-box {
+  width: 720px; max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 64px); overflow: auto;
+  background: var(--px-2, #151920);
+  border: 2px solid var(--px-line, #2b323d);
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, .85);
+  padding: 18px 20px 20px;
+  color: var(--px-txt, #eae4d6);
+  font-family: var(--pixel-font, inherit);
+  font-size: 12px;
+}
+.ex-head {
+  display: flex; align-items: center; gap: 8px;
+  padding-bottom: 10px; margin-bottom: 14px;
+  border-bottom: 2px solid var(--px-line, #2b323d);
+}
+.ex-kicker { color: var(--px-amber, #e6b06a); font-size: 12px; }
+.ex-title { font-size: 24px; color: var(--px-txt, #eae4d6); }
+.ex-x {
+  margin-left: auto; background: transparent; color: var(--px-dim, #8d93a0);
+  border: 2px solid var(--px-line, #2b323d); padding: 2px 8px; cursor: pointer;
+  font-family: inherit; font-size: 12px;
+}
+.ex-x:hover { color: var(--px-amber, #e6b06a); border-color: var(--px-amber, #e6b06a); }
+.ex-status { color: var(--px-dim, #8d93a0); font-size: 12px; line-height: 1.8; margin: 8px 0 12px; }
+.ex-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.ex-btn {
+  background: var(--px-1, #0e1014); color: var(--px-txt, #eae4d6);
+  border: 2px solid var(--px-line, #2b323d); padding: 8px 14px; cursor: pointer;
+  font-family: inherit; font-size: 12px;
+}
+.ex-btn:hover { border-color: var(--px-amber, #e6b06a); color: var(--px-amber, #e6b06a); }
+.ex-btn.hi { background: var(--px-amber, #e6b06a); color: #0e1014; border-color: var(--px-amber, #e6b06a); }
+.ex-btn.hi:hover { background: var(--px-amber-hi, #f4cf9a); color: #0e1014; }
+
+/* ---------- 时间戳书签 ---------- */
+.bm-list { display: grid; gap: 4px; max-height: 52vh; overflow: auto; }
+.bm-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  background: var(--px-1, #0e1014); color: var(--px-txt, #eae4d6);
+  border: 2px solid var(--px-line, #2b323d); padding: 10px 12px; cursor: pointer;
+  font-family: inherit; font-size: 12px;
+}
+.bm-row:hover { border-color: var(--px-amber, #e6b06a); }
+.bm-idx { color: var(--px-amber, #e6b06a); width: 28px; flex: none; }
+.bm-meta { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.bm-name { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bm-artist { color: var(--px-dim, #8d93a0); font-size: 12px; }
+.bm-time { color: var(--px-amber, #e6b06a); font-size: 24px; flex: none; }
+
+/* ---------- 像素壁纸 ---------- */
+.wp-canvas-wrap { background: #08090c; border: 2px solid var(--px-line, #2b323d); padding: 6px; }
+#wp-canvas { width: 100%; height: auto; display: block; image-rendering: pixelated; }
+.wp-note { color: var(--px-dim, #8d93a0); font-size: 12px; line-height: 1.8; margin-top: 10px; }
+
+/* ---------- 磁带档案 ---------- */
+.tp-files { display: grid; gap: 4px; }
+.tp-file {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--px-1, #0e1014); border: 2px solid var(--px-line, #2b323d);
+  padding: 10px 12px; color: var(--px-txt, #eae4d6); font-size: 12px;
+}
+.tp-mark { color: var(--px-amber, #e6b06a); }
+.tp-name { flex: 1; }
+.tp-size { color: var(--px-dim, #8d93a0); }
+.tp-empty { color: var(--px-dim, #8d93a0); padding: 18px; text-align: center; border: 2px dashed var(--px-line, #2b323d); }
+.tp-secret { color: var(--px-green, #7fb069); font-size: 12px; margin-top: 12px; line-height: 1.8; }
